@@ -290,6 +290,23 @@ object SettingsSearchIndex {
             )
             add(
                 SettingsEntry(
+                    id = "audio.auto_save_liked",
+                    title = "Auto-save Liked Songs on play",
+                    subtitle = "Automatically download played songs in Liked Songs at the playing quality",
+                    keywords = listOf(
+                        "auto save", "auto download", "liked songs", "favorite", "offline",
+                        "playing quality", "download", "save on play"
+                    ),
+                    icon = Icons.Filled.Favorite,
+                    iconContainer = { MaterialTheme.colorScheme.secondaryContainer },
+                    iconTint = { MaterialTheme.colorScheme.onSecondaryContainer },
+                    parentTab = SettingsTab.AUDIO,
+                    section = "Audio & Playback",
+                    type = EntryType.TOGGLE,
+                )
+            )
+            add(
+                SettingsEntry(
                     id = "audio.battery_optimization",
                     title = "Background Playback (Battery Optimization)",
                     subtitle = "Exempt app from device battery restrictions, sleeping apps, and Samsung Device Care",

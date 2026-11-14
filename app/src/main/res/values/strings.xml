@@ -196,6 +196,9 @@
     <string name="settings_download_lyrics">Download Synced Lyrics</string>
     <string name="settings_download_lyrics_on">Save .lrc companion files &amp; embed lyrics in downloads</string>
     <string name="settings_download_lyrics_off">Do not fetch or save lyrics when downloading</string>
+    <string name="settings_auto_save_liked">Auto-save Liked Songs on play</string>
+    <string name="settings_auto_save_liked_on">Automatically download played songs in Liked Songs at the playing quality</string>
+    <string name="settings_auto_save_liked_off">Only download Liked Songs manually</string>
     <string name="settings_battery_title">Background Playback (Battery Optimization)</string>
 
     <string name="settings_section_imports">Library &amp; Playlist Imports</string>

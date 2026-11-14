@@ -115,6 +115,9 @@ enum class HiResStart(val id: String, val title: String, val subtitle: String) {
 /** Cellular-only streaming choice: adapt to the link and buffer, never above the Wi-Fi choice. */
 const val CELLULAR_QUALITY_AUTO = 0
 
+/** Valid download quality tier ids shared across preferences and download callers. */
+internal val DOWNLOAD_QUALITIES = setOf(-1, 4, 5, 6, 7, 27, 28)
+
 data class MiscSettings(
     /** When on, the app's accent color follows the dominant color of the
      *  currently-scrobbling track's artwork (Home's "now playing" track),
@@ -203,6 +206,8 @@ data class MiscSettings(
     val translationLanguage: String = "",
     /** When true (default), downloads fetch and save synced lyrics (.lrc companion files and embedded tags). */
     val downloadLyrics: Boolean = true,
+    /** When true, automatically downloads played songs that are in Liked Songs at the playing quality. */
+    val autoSaveLikedOnPlay: Boolean = false,
     /** Stable ids for the last sort selected on each Downloads tab. */
     val downloadSongSort: String = "recent",
     val downloadArtistSort: String = "name_az",
@@ -443,6 +448,7 @@ class SettingsPreferences @Inject constructor(
         val LYRICS_BUTTONS_AUTO_HIDE_SECONDS = intPreferencesKey("lw_lyrics_buttons_auto_hide_seconds")
         val TRANSLATION_LANGUAGE = stringPreferencesKey("lw_translation_language")
         val DOWNLOAD_LYRICS = booleanPreferencesKey("lw_download_lyrics")
+        val AUTO_SAVE_LIKED_ON_PLAY = booleanPreferencesKey("lw_auto_save_liked_on_play")
         val DOWNLOAD_SONG_SORT = stringPreferencesKey("lw_download_song_sort")
         val DOWNLOAD_ARTIST_SORT = stringPreferencesKey("lw_download_artist_sort")
         val DOWNLOAD_ALBUM_SORT = stringPreferencesKey("lw_download_album_sort")
@@ -559,6 +565,7 @@ class SettingsPreferences @Inject constructor(
                     sanitizeLyricsButtonsAutoHideSeconds(p.readSafely(Keys.LYRICS_BUTTONS_AUTO_HIDE_SECONDS)),
                 translationLanguage = p.readSafely(Keys.TRANSLATION_LANGUAGE)?.trim().orEmpty(),
                 downloadLyrics = p.readSafely(Keys.DOWNLOAD_LYRICS) ?: true,
+                autoSaveLikedOnPlay = p.readSafely(Keys.AUTO_SAVE_LIKED_ON_PLAY) ?: false,
                 downloadSongSort = p.readSafely(Keys.DOWNLOAD_SONG_SORT) ?: "recent",
                 downloadArtistSort = p.readSafely(Keys.DOWNLOAD_ARTIST_SORT) ?: "name_az",
                 downloadAlbumSort = p.readSafely(Keys.DOWNLOAD_ALBUM_SORT) ?: "title_az",
@@ -1005,6 +1012,10 @@ class SettingsPreferences @Inject constructor(
         dataStore.edit { it[Keys.DOWNLOAD_LYRICS] = enabled }
     }
 
+    suspend fun setAutoSaveLikedOnPlay(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_SAVE_LIKED_ON_PLAY] = enabled }
+    }
+
     suspend fun setDownloadSongSort(sortId: String) {
         dataStore.edit { it[Keys.DOWNLOAD_SONG_SORT] = sortId }
     }
@@ -1188,7 +1199,6 @@ class SettingsPreferences @Inject constructor(
     }
     private companion object {
         val STREAMING_QUALITIES = setOf(-1, 4, 5, 6, 27, 28)
-        val DOWNLOAD_QUALITIES = setOf(-1, 4, 5, 6, 7, 27, 28)
     }
 
     private fun normalizeStreamingQuality(quality: Int): Int? = when (quality) {

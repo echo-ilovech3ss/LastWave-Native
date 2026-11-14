@@ -793,6 +793,10 @@ class SettingsViewModel @Inject constructor(
         settingsPreferences.setDownloadLyrics(enabled)
     }
 
+    fun setAutoSaveLikedOnPlay(enabled: Boolean) = launchSettingsAction("update auto-save liked songs setting") {
+        settingsPreferences.setAutoSaveLikedOnPlay(enabled)
+    }
+
     /** Persists + applies; AppLocaleManager owns error handling and threading. */
     fun setAppLanguage(language: AppLanguage) {
         appLocaleManager.applyLanguage(language)

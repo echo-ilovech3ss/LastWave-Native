@@ -1133,6 +1133,7 @@ class MusicPlayer @Inject constructor(
                     isLossless = stream?.isLossless == true,
                     bitDepth = stream?.bitDepth,
                     samplingRateKHz = if (isSpatialAudioCodec(stream?.audioCodec)) 48.0 else stream?.samplingRateKHz,
+                    playingQualityTier = stream?.let(::streamQualityTier),
                 )
             }
                 decodedSampleRateHz = 0
@@ -1905,7 +1906,11 @@ class MusicPlayer @Inject constructor(
                                 ) ?: parseQualityFromCodec(updated.audioCodec)?.substringBefore('/')?.toIntOrNull()
                               ?: if ((detectedCodec == "FLAC" || updated.isLossless) && rateHz > 48_000) 24 else null
                             if (isSpatialAudioCodec(detectedCodec)) {
-                                updated = updated.copy(audioCodec = detectedCodec, isLossless = false)
+                                updated = updated.copy(
+                                    audioCodec = detectedCodec,
+                                    isLossless = false,
+                                    playingQualityTier = LosslessMusicApi.QUALITY_DOLBY_ATMOS,
+                                )
                             } else if (!isSpatialAudioCodec(updated.audioCodec) && detectedCodec != null) {
                                 val currentIsExplicit = isExplicitQuality(updated.audioCodec, updated.bitDepth, updated.samplingRateKHz)
                                 val detectedBadge = when {
@@ -1932,6 +1937,7 @@ class MusicPlayer @Inject constructor(
                                     bitDepth = manifestDepth ?: updated.bitDepth ?: sourceDepth,
                                     bitrateKbps = if (detectedCodec == "FLAC") (updated.bitrateKbps ?: bitrate) else (updated.bitrateKbps ?: bitrate ?: if (detectedCodec == "OPUS") 160 else null),
                                     isLossless = detectedCodec == "FLAC",
+                                    playingQualityTier = if ((detectedCodec == "FLAC") != snapshot.isLossless) null else updated.playingQualityTier,
                                 )
                             }
                             android.util.Log.i("MusicPlayer", "AudioInputFormatChanged: mime=${format.sampleMimeType}, rate=${rateHz}Hz, bitrate=${format.bitrate}, detectedCodec=$detectedCodec -> qualityPill=[codec=${updated.audioCodec}, depth=${updated.bitDepth}, bitrate=${updated.bitrateKbps}kbps, rate=${updated.samplingRateKHz}kHz]")
@@ -2752,7 +2758,7 @@ class MusicPlayer @Inject constructor(
                     currentIndex = selectedIndex, positionMs = startPositionMs,
                     durationMs = selectedTrack.durationMs ?: findKnownDuration(selectedTrack) ?: 0L,
                     sourceLabel = sourceLabel, isEndlessQueue = endlessDiscover,
-                    shuffleEnabled = startShuffled, error = null)
+                    shuffleEnabled = startShuffled, playingQualityTier = null, error = null)
                 durationOwnerMediaId = selectedTrack.mediaIdKey()
                 castPlayback?.load(_state.value)
             }
@@ -7020,6 +7026,7 @@ class MusicPlayer @Inject constructor(
             )
             if (currentExplicit && !incomingExplicit) {
                 it.copy(
+                    playingQualityTier = it.playingQualityTier,
                     durationMs = if (it.durationMs <= 0L) seedMs?.takeIf { ms -> ms > 0 } ?: it.durationMs else it.durationMs,
                 )
             } else {
@@ -7028,6 +7035,7 @@ class MusicPlayer @Inject constructor(
                     audioCodec = resolved.audioCodec,
                     isLossless = resolved.isLossless,
                     bitDepth = resolved.bitDepth,
+                    playingQualityTier = streamQualityTier(resolved),
                     samplingRateKHz = if (isSpatialAudioCodec(resolved.audioCodec)) {
                         48.0
                     } else {
@@ -7279,6 +7287,8 @@ class MusicPlayer @Inject constructor(
         val trace = QualitySwitchTrace(track.title, requestedQuality)
         var switchOutcome = "canceled"
         activeUpgradeJob = applicationScope.launch(Dispatchers.IO) {
+            val selfJob = coroutineContext[Job]
+            _state.update { it.copy(isQualityUpgradePending = true) }
             android.util.Log.i(
                 "MusicPlayer",
                 "[STREAM UPGRADE] starting for '${track.title}' quality=$requestedQuality",
@@ -7794,7 +7804,11 @@ class MusicPlayer @Inject constructor(
                     PlaybackDiagnostics.event("QualitySwitch", line)
                 }
                 // Only its own: a newer switch may already be showing.
-                _state.update { if (it.qualitySwitch === announced) it.copy(qualitySwitch = null) else it }
+                _state.update { state ->
+                    var updated = if (state.qualitySwitch === announced) state.copy(qualitySwitch = null) else state
+                    if (activeUpgradeJob === selfJob) updated = updated.copy(isQualityUpgradePending = false)
+                    updated
+                }
             }
         }
         return true
@@ -8896,6 +8910,9 @@ class MusicPlayer @Inject constructor(
             isLossless = (previous.isLossless && sameTrack) || (streamForCurrent?.isLossless == true),
             bitDepth = previous.bitDepth.takeIf { hasExplicitPrevious } ?: streamForCurrent?.bitDepth,
             samplingRateKHz = previous.samplingRateKHz.takeIf { hasExplicitPrevious } ?: streamForCurrent?.samplingRateKHz,
+            playingQualityTier = previous.playingQualityTier.takeIf {
+                sameTrack && hasExplicitPrevious
+            } ?: streamForCurrent?.let(::streamQualityTier) ?: previous.playingQualityTier.takeIf { sameTrack },
             sleepTimerRemainingMs = sleepTimerDeadlineMs?.minus(SystemClock.elapsedRealtime())?.coerceAtLeast(0),
             error = if (isPlayingState) null else previous.error,
         )

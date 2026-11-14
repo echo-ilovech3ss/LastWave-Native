@@ -1017,6 +1017,23 @@ fun SettingsScreen(
                                 isHighlighted = (highlightedSettingId == "audio.download_lyrics"),
                             )
                         }
+                        add { position ->
+                            SettingsToggleCard(
+                                icon = Icons.Filled.Favorite,
+                                iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                title = stringResource(R.string.settings_auto_save_liked),
+                                subtitle = if (misc.autoSaveLikedOnPlay) {
+                                    stringResource(R.string.settings_auto_save_liked_on)
+                                } else {
+                                    stringResource(R.string.settings_auto_save_liked_off)
+                                },
+                                checked = misc.autoSaveLikedOnPlay,
+                                onCheckedChange = viewModel::setAutoSaveLikedOnPlay,
+                                position = position,
+                                isHighlighted = (highlightedSettingId == "audio.auto_save_liked"),
+                            )
+                        }
                         if (!isIgnored) {
                             add { position ->
                                 SettingsActionCard(
